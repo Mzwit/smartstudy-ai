@@ -1,0 +1,20 @@
+Object-Oriented Programming
+Lecture 4: Inheritance and Polymorphism
+
+Inheritance is a mechanism where a class acquires the fields and methods of another class.
+The class that inherits is called the subclass. The class being inherited from is the superclass.
+Encapsulation is the bundling of data with the methods that operate on that data.
+Polymorphism refers to the ability of objects of different classes to respond to the same method call in their own way.
+Method overloading means defining several methods with the same name but different parameter lists.
+Method overriding is when a subclass provides its own implementation of a method defined in its superclass.
+An abstract class is a class that cannot be instantiated and may contain abstract methods.
+An interface is a contract that lists methods a class must implement.
+
+Advantages of inheritance
+- Code reuse across related classes
+- Easier maintenance of shared behaviour
+- Supports polymorphism
+
+Example
+Shape s = new Circle();
+s.draw();   // Circle's draw() runs

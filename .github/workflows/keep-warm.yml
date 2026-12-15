@@ -1,0 +1,17 @@
+name: Keep API warm
+
+# Render free services sleep after 15 idle minutes and take ~1 minute to wake.
+# Pinging during study hours (06:00-22:00 Eswatini time, UTC+2) keeps the first request fast
+# and uses about 16 h x 31 = 496 of Render's 750 free hours a month.
+# Set the repository variable API_URL (Settings > Secrets and variables > Actions > Variables).
+on:
+  schedule:
+    - cron: "*/10 4-19 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.API_URL != '' }}
+    steps:
+      - run: curl -fsS --max-time 90 "${{ vars.API_URL }}/health" || true

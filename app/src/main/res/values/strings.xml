@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SmartStudy AI</string>
+    <string name="widget_description">Your next learning card and how many are due</string>
+</resources>

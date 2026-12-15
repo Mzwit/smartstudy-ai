@@ -1,0 +1,11 @@
+Computer Networks
+Lecture 6: IP addressing and services
+
+DHCP is a protocol that automatically assigns IP addresses and other network configuration to devices on a network.
+DNS is a system that translates domain names into IP addresses.
+A subnet mask is a 32-bit number that separates the network part of an IP address from the host part.
+TCP is a connection-oriented protocol that guarantees ordered and reliable delivery.
+UDP is a connectionless protocol that is faster but does not guarantee delivery.
+A router is a device that forwards packets between different networks.
+
+Number of usable hosts = 2^n - 2

@@ -1,0 +1,36 @@
+# Render Blueprint: free web service for the SmartStudy AI API.
+# Database: Neon free Postgres (Render's free Postgres is deleted after 30 days).
+# Render asks for the values marked sync: false when you apply this blueprint.
+services:
+  - type: web
+    name: smartstudy-ai-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL          # Neon connection string (postgresql://...sslmode=require)
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY        # from Google AI Studio (free)
+        sync: false
+      - key: GEMINI_MODEL
+        value: auto
+      - key: DAILY_TOKEN_BUDGET
+        value: "150000"
+      - key: CODE_RUNNER
+        value: judge0
+      - key: JUDGE0_KEY            # RapidAPI key subscribed to Judge0 CE "Basic" (free) plan
+        sync: false
+      - key: FILES_ENABLED         # Render free disks are temporary
+        value: "false"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"

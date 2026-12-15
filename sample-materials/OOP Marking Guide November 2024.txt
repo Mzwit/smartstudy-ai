@@ -1,0 +1,16 @@
+MARKING GUIDE - Object-Oriented Programming, November 2024
+
+QUESTION 1
+(a) Polymorphism allows objects of different classes to be treated through a common interface, each responding in its own way to the same method call. (2)
+(b) Overloading: same method name, different parameter lists, resolved at compile time. Overriding: a subclass redefines a superclass method with the same signature, resolved at run time. (6)
+(c) Use Scanner to read two ints; compare with if or Math.max; print the larger. Award marks for input, comparison, output and correct structure. (8)
+
+QUESTION 2
+C. Compilation
+
+QUESTION 3
+(a) The condition should be i < arr.length. Using <= reads past the end and throws ArrayIndexOutOfBoundsException. (4)
+(b) Create an Employee superclass with shared fields and methods; Manager extends Employee and adds or overrides behaviour such as calculating bonuses. (8)
+(c) Include iostream, declare two ints, read with cin, output the sum with cout, return 0. (6)
+(d) False. An abstract class cannot be instantiated. (1)
+(e) Data is hidden behind methods, so internal changes do not break other code, validation is in one place, and objects stay in a valid state. (4)
