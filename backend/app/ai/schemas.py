@@ -142,7 +142,7 @@ class Turn(BaseModel):
 class TutorRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2_000)
     passages: list[Passage] = Field(default=[], max_length=8)
-    mode: Literal["normal", "simpler", "test_me", "five_minutes", "example", "why_wrong"] = "normal"
+    mode: Literal["normal", "simpler", "test_me", "five_minutes", "example", "why_wrong", "lesson", "voice"] = "normal"
     history: list[Turn] = Field(default=[], max_length=10)
 
 

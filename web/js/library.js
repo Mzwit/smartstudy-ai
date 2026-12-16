@@ -275,3 +275,93 @@ export async function progress() {
   return { xp, level: level(xp), streak: streak(days, epochDay()), answered: attempts.length, accuracy: attempts.length ? Math.round(100 * correct / attempts.length) : null,
     readiness: readiness(attempts.length, correct, mastered, tracked.length, distinct, qs.length), mastered, tracked: tracked.length, cards: cards.length, questions: qs.length, week, byModule };
 }
+
+// ---------- Voice lessons: at least 2 chapters a day ----------
+export const MIN_LESSONS = 2;
+const LESSON_XP = 30;
+async function lessonState() { return { taught: {}, days: {}, pos: null, ...(await db.meta('lessons', {})) }; }
+const saveLessonState = s => db.setMeta('lessons', s);
+
+/** Chapters still to teach, in course order, taking turns between modules so every module moves forward. */
+async function teachable() {
+  const [docs, mods, st] = await Promise.all([db.all('documents'), modules(), lessonState()]);
+  const order = new Map(mods.map((m, i) => [m.id, i]));
+  const byModule = new Map();
+  docs.filter(d => d.category === 'LECTURE_MATERIAL' && !st.taught[d.id] && order.has(d.moduleId))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .forEach(d => { if (!byModule.has(d.moduleId)) byModule.set(d.moduleId, []); byModule.get(d.moduleId).push(d); });
+  const queues = [...byModule.entries()].sort((a, b) => order.get(a[0]) - order.get(b[0])).map(e => e[1]);
+  const out = []; for (let i = 0; queues.some(q => q.length); i++) { const q = queues[i % queues.length]; if (q.length) out.push(q.shift()); }
+  return out;
+}
+/** Today's chapters (fixed once chosen for the day). moduleId narrows a new plan to one module. */
+export async function todaysLessons(moduleId = null) {
+  const s = await settings.get(); const want = Math.max(MIN_LESSONS, s.lessonsPerDay || MIN_LESSONS);
+  const st = await lessonState(); const day = epochDay(); let ids = st.days[day];
+  if (!ids || !ids.length) {
+    const list = (await teachable()).filter(d => !moduleId || d.moduleId === moduleId);
+    ids = list.slice(0, want).map(d => d.id);
+    st.days = Object.fromEntries([...Object.entries(st.days).slice(-30), [day, ids]]);
+    await saveLessonState(st);
+  }
+  const mods = new Map((await db.all('modules')).map(m => [m.id, m]));
+  const chapters = (await Promise.all(ids.map(id => db.get('documents', id)))).filter(Boolean)
+    .map(d => ({ ...d, module: mods.get(d.moduleId), done: !!st.taught[d.id], parts: null }));
+  return { day, want, chapters, done: chapters.filter(c => c.done).length, pos: st.pos, remaining: (await teachable()).length };
+}
+/** Adds one more chapter to today (for students who want more than 2). */
+export async function addLessonToday() {
+  const st = await lessonState(); const day = epochDay(); const ids = st.days[day] || [];
+  const next = (await teachable()).find(d => !ids.includes(d.id)); if (!next) return null;
+  st.days[day] = [...ids, next.id]; await saveLessonState(st); return next;
+}
+/** A chapter's pages grouped into spoken parts of about 2,500 characters. */
+export async function lessonParts(docId) {
+  const pages = await pagesOf(docId); const parts = []; let cur = [], len = 0;
+  for (const p of pages) {
+    const text = p.text.trim(); if (!text) continue;
+    if (len + text.length > 2500 && cur.length) { parts.push(cur); cur = []; len = 0; }
+    cur.push({ ...p, text: text.slice(0, 4000) }); len += Math.min(text.length, 4000);
+  }
+  if (cur.length) parts.push(cur);
+  return parts;
+}
+const toPassages = (doc, pages) => pages.slice(0, 8).map(p => ({ page_id: p.id, document_name: doc.name.slice(0, 200), page_number: p.number, text: p.text.slice(0, 4000) }));
+
+/** The spoken explanation of one part. Without AI, the notes themselves are read in a natural order. */
+export async function teachPart(doc, parts, index, history) {
+  const pages = parts[index];
+  const intro = index === 0 ? `Start the lesson on "${doc.name.replace(/^\S+\s/, '')}". Greet the student briefly and say what this chapter covers. ` : '';
+  const outro = index === parts.length - 1 ? ' This is the last part: finish with a short summary of the whole chapter.' : '';
+  if (api.signedIn && (await settings.get()).aiEnabled) {
+    try {
+      const r = await api.tutor({ message: `${intro}Teach part ${index + 1} of ${parts.length}.${outro}`, mode: 'lesson', passages: toPassages(doc, pages),
+        history: history.slice(-8).map(t => ({ role: t.role, text: t.text.slice(0, 4000) })) });
+      if (r.reply && !/AI is offline/.test(r.reply)) return { text: r.reply, ai: true, notice: r.notice };
+    } catch (e) { if (!e.offline) console.warn(e); }
+  }
+  const body = pages.map(p => p.text).join('\n').split('\n').map(l => l.replace(/^\s*(?:[-•*▪●]|\d+[.)])\s+/, '').trim()).filter(l => l.length > 2)
+    .map(l => /[.!?:]$/.test(l) ? l : l + '.').join(' ');
+  const head = index === 0 ? `Today's chapter is ${doc.name.replace(/^\S+\s/, '')}. I'll read it with you from your notes. ` : `Part ${index + 1}. `;
+  return { text: head + body + (index === parts.length - 1 ? ' That is the end of this chapter.' : ' Any questions before we go on?'), ai: false };
+}
+/** Answers a spoken question (or the student's reply to a check question) in a few spoken sentences. */
+export async function askInLesson(doc, parts, index, question, history) {
+  const pagesInPart = parts[index] || [];
+  const extra = search((await db.by('pages', 'moduleId', doc.moduleId)).map(p => ({ pageId: p.id, docName: doc.name, pageNumber: p.number, text: p.text, raw: p })), question, 4)
+    .map(h => h.p.raw).filter(p => !pagesInPart.some(x => x.id === p.id));
+  if (api.signedIn && (await settings.get()).aiEnabled) {
+    try {
+      const r = await api.tutor({ message: question.slice(0, 2000), mode: 'voice', passages: toPassages(doc, [...pagesInPart, ...extra]),
+        history: history.slice(-8).map(t => ({ role: t.role, text: t.text.slice(0, 4000) })) });
+      if (r.reply) return r.reply;
+    } catch (e) { return `Sorry, I couldn't reach the AI just now. ${e.message} Let's carry on, and you can ask again later.`; }
+  }
+  const hit = search([...pagesInPart, ...extra].map(p => ({ pageId: p.id, docName: doc.name, pageNumber: p.number, text: p.text })), question, 1)[0];
+  return hit ? `Here is what your notes say about that. ${hit.p.text.slice(0, 500)} Shall we continue?` : `I can't find that in your notes for this chapter. Sign in under Settings so I can explain it with AI. Shall we continue?`;
+}
+export async function saveLessonPos(docId, part) { const st = await lessonState(); st.pos = docId ? { docId, part, at: now() } : null; await saveLessonState(st); }
+export async function finishLesson(docId) {
+  const st = await lessonState(); if (st.taught[docId]) return;
+  st.taught[docId] = now(); st.pos = null; await saveLessonState(st); await addXp(LESSON_XP); await markActive();
+}

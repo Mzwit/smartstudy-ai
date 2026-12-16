@@ -31,7 +31,7 @@ uvicorn app.main:app --reload     # API docs at http://localhost:8000/docs
 A web version lives in [`web/`](web/) and is published free on GitHub Pages: **https://mzwit.github.io/smartstudy-ai/**.
 Open it in Chrome, Edge or Safari and choose *Install* (Android/desktop) or *Share › Add to Home Screen* (iPhone). It works offline,
 keeps notes and progress in the browser (IndexedDB, with backup download/restore), imports from StudyOS with the same passcode,
-and uses the same Render server for AI when signed in. Plain JavaScript, no build step: `cd web && python3 -m http.server 8080`.
+and uses the same Render server for AI when signed in. **Voice lessons** teach at least 2 chapters a day aloud from your notes (browser speech, free), and you can interrupt by voice to ask questions. Plain JavaScript, no build step: `cd web && python3 -m http.server 8080`.
 
 ## Online (free)
 The backend runs free on Render + Neon + Gemini, and GitHub Actions builds the APK. Step-by-step: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#option-b-fully-free-online-recommended-to-start). To install on a phone, open [Releases › latest](https://github.com/Mzwit/smartstudy-ai/releases/latest) and download `SmartStudyAI.apk`.

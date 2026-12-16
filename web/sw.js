@@ -1,8 +1,8 @@
 // Offline support: the app shell is cached; study data lives in IndexedDB.
 // API calls (the AI server) and StudyOS downloads always go to the network.
-const VERSION = 'v1';
-const SHELL = ['./', 'index.html', 'styles.css?v=1', 'js/app.js?v=1', 'js/app.js', 'js/library.js', 'js/engines.js', 'js/store.js',
-  'js/api.js', 'js/studyos.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'v2';
+const SHELL = ['./', 'index.html', 'styles.css?v=2', 'js/app.js?v=2', 'js/app.js', 'js/library.js', 'js/engines.js', 'js/store.js',
+  'js/api.js', 'js/studyos.js', 'js/voice.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open('shell-' + VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

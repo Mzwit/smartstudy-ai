@@ -179,8 +179,19 @@ class AIService:
             "five_minutes": "Teach the topic in a 5-minute lesson: key idea, example, common mistake, quick check question.",
             "example": "Give one clear worked example.",
             "why_wrong": "Explain why the student's answer was wrong and what the correct reasoning is.",
+            "lesson": "You are teaching this part of a chapter ALOUD, as a warm, natural lecturer speaking to one student. "
+                      "Use plain spoken English and short sentences. Explain each key term with an everyday example, connect "
+                      "it to what was taught earlier in CONVERSATION, and do not repeat earlier parts. 150 to 300 words. "
+                      "End with one short question that checks understanding.",
+            "voice": "The student asked this question out loud during a spoken lesson. Answer aloud in natural spoken "
+                     "English, in 2 to 6 sentences, then ask if they are ready to continue the lesson. If they answered "
+                     "your check question, say kindly whether it is right and why.",
         }.get(req.mode, "Explain like to a beginner first, then add one level of detail.")
-        system = BASE_RULES + (
+        spoken = req.mode in ("lesson", "voice")
+        speech = (" The reply will be read out by a speech synthesiser: no markdown, no lists or bullet symbols, no "
+                  "headings, no code blocks, no [p:...] markers inside the reply; put the page ids only in citations. "
+                  "Say symbols in words.") if spoken else ""
+        system = BASE_RULES + speech + (
             f" You are a patient tutor. {style} Base the answer on the PASSAGES from the student's notes and cite them "
             "inline as [p:<page_id>] using only the ids given. If you add anything not in the passages, put it in a "
             "final paragraph that starts with 'Beyond your notes:' and set supplementary true. If the passages do not "
@@ -192,7 +203,9 @@ class AIService:
 
         def check(r: TutorResult) -> TutorResult:
             r.citations = [c for c in dict.fromkeys(r.citations) if c in ids]
-            r.reply = re.sub(r"\[p:([^\]]+)\]", lambda m: m.group(0) if m.group(1) in ids else "", r.reply)
+            r.reply = re.sub(r"\[p:([^\]]+)\]", lambda m: "" if spoken or m.group(1) not in ids else m.group(0), r.reply)
+            if spoken:
+                r.reply = re.sub(r"[*#`_>]+", "", r.reply).replace("Beyond your notes:", "Beyond your notes,").strip()
             r.supplementary = r.supplementary or "beyond your notes" in r.reply.lower()
             r.provider = self.provider.name
             return r

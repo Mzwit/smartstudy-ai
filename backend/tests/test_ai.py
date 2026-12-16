@@ -129,3 +129,14 @@ def test_oversized_input_is_refused(client):
     t = register(client)
     big = [{"id": "p", "number": 1, "text": "x" * 20_001}]
     assert client.post("/ai/extract", json={"document_name": "L", "pages": big}, headers=auth(t)).status_code == 422
+
+
+
+def test_spoken_lesson_has_no_markers(client, fake_ai):
+    fake_ai.replies["ALOUD"] = json.dumps({"reply": "**Sockets** are like phone lines [p:p2]. # Quick check: what is a port?",
+                                           "citations": ["p2", "nope"], "supplementary": False, "follow_ups": []})
+    t = register(client)
+    passages = [{"page_id": "p2", "document_name": "Lecture 4", "page_number": 2, "text": PAGES[1]["text"]}]
+    r = client.post("/ai/tutor", json={"message": "Teach part 1", "passages": passages, "mode": "lesson"}, headers=auth(t)).json()
+    assert "[p:" not in r["reply"] and "*" not in r["reply"] and "#" not in r["reply"]
+    assert r["citations"] == ["p2"] and r["reply"].startswith("Sockets are like phone lines")
