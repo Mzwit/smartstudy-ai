@@ -104,3 +104,15 @@ def test_file_backup_can_be_switched_off(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "files_enabled", False)
     t = register(client)
     assert client.get("/files", headers=auth(t)).status_code == 404
+
+
+def test_production_refuses_sqlite(monkeypatch):
+    import pytest
+    from app.config import get_settings
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET", "x" * 48)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    get_settings.cache_clear() if hasattr(get_settings, "cache_clear") else None
+    with pytest.raises(RuntimeError, match="DATABASE_URL is not set"):
+        get_settings()
+    get_settings.cache_clear() if hasattr(get_settings, "cache_clear") else None

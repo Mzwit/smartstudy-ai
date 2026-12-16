@@ -69,4 +69,9 @@ def get_settings() -> Settings:
     s.database_url = normalise_db_url(s.database_url)
     if s.is_production and (len(s.jwt_secret) < 32 or "change-me" in s.jwt_secret):
         raise RuntimeError("Set JWT_SECRET to a long random value in production")
+    if s.is_production and s.database_url.startswith("sqlite"):
+        # Hosted disks are temporary: a SQLite file would lose every account on restart.
+        raise RuntimeError(
+            "DATABASE_URL is not set. In Render: Environment > add DATABASE_URL = your Neon "
+            "connection string (postgresql://...sslmode=require)")
     return s
