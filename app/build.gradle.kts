@@ -37,6 +37,14 @@ android {
     }
 
     signingConfigs {
+        // Fixed debug key (standard public "android" passwords, not a secret) so each CI build
+        // installs as an update over the previous one instead of needing an uninstall.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             if (keystoreProps.isNotEmpty()) {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))

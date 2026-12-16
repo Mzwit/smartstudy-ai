@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,11 +25,13 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
+      - name: Name the APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk SmartStudyAI.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SmartStudyAI-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: SmartStudyAI.apk
           retention-days: 30
       - name: Upload test reports
         if: always()
@@ -35,3 +40,17 @@ jobs:
           name: test-reports
           path: app/build/reports/tests/
           retention-days: 7
+      # Direct download for phones: github.com/Mzwit/smartstudy-ai/releases/latest
+      - name: Publish as latest release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" SmartStudyAI.apk \
+            --title "SmartStudy AI build ${{ github.run_number }}" \
+            --notes "Debug build from commit ${GITHUB_SHA::7}. Download SmartStudyAI.apk on your phone and open it to install (allow installs from your browser when Android asks). Builds are signed with the same key, so a new one installs over the old one." \
+            --latest
+          # keep only the 5 newest builds
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^build-' | sort -t- -k2 -n -r | tail -n +6 | \
+            xargs -r -I{} gh release delete {} --yes --cleanup-tag

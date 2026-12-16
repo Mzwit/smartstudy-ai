@@ -1,6 +1,7 @@
 *.iml
 *.jks
 *.keystore
+!app/debug.keystore
 .DS_Store
 .gradle/
 .idea/

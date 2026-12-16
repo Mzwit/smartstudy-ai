@@ -28,7 +28,7 @@ uvicorn app.main:app --reload     # API docs at http://localhost:8000/docs
 **Try the demo:** in the app, complete onboarding, add a module, open it and upload the files from `sample-materials/`. Upload lecture notes under *Lecture materials*, the past paper under *Past papers*, then the marking guide under *Marking guides* and choose that paper. Cards, the question bank and your daily challenge fill in from them.
 
 ## Online (free)
-The backend runs free on Render + Neon + Gemini, and GitHub Actions builds the APK. Step-by-step: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#option-b-fully-free-online-recommended-to-start). The debug APK is under *Actions* → latest *Android* run → *Artifacts*.
+The backend runs free on Render + Neon + Gemini, and GitHub Actions builds the APK. Step-by-step: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#option-b-fully-free-online-recommended-to-start). To install on a phone, open [Releases › latest](https://github.com/Mzwit/smartstudy-ai/releases/latest) and download `SmartStudyAI.apk`.
 
 ## Tests
 
