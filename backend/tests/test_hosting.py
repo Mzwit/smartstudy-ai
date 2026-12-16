@@ -160,3 +160,10 @@ def test_production_refuses_sqlite(monkeypatch):
     with pytest.raises(RuntimeError, match="DATABASE_URL is not set"):
         get_settings()
     get_settings.cache_clear() if hasattr(get_settings, "cache_clear") else None
+
+
+def test_cors_allows_the_web_app_only(client):
+    ok = client.options("/health", headers={"Origin": "https://mzwit.github.io", "Access-Control-Request-Method": "GET"})
+    assert ok.headers.get("access-control-allow-origin") == "https://mzwit.github.io"
+    bad = client.options("/health", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
+    assert "access-control-allow-origin" not in bad.headers

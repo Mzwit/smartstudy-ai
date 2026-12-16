@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     # Optional backups of original files (stored outside any web root, random names).
     # Off on hosts with a temporary disk (e.g. Render free), where files would vanish on restart.
     files_enabled: bool = True
+    # Websites allowed to call the API from a browser (the web app on GitHub Pages), comma separated.
+    cors_origins: str = "https://mzwit.github.io,http://localhost:8080,http://127.0.0.1:8080"
     upload_dir: str = "./uploads"
     max_upload_mb: int = 25
     clamav_host: str | None = None

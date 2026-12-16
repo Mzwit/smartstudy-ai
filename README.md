@@ -27,6 +27,12 @@ uvicorn app.main:app --reload     # API docs at http://localhost:8000/docs
 
 **Try the demo:** in the app, complete onboarding, add a module, open it and upload the files from `sample-materials/`. Upload lecture notes under *Lecture materials*, the past paper under *Past papers*, then the marking guide under *Marking guides* and choose that paper. Cards, the question bank and your daily challenge fill in from them.
 
+## Web app (install from the browser)
+A web version lives in [`web/`](web/) and is published free on GitHub Pages: **https://mzwit.github.io/smartstudy-ai/**.
+Open it in Chrome, Edge or Safari and choose *Install* (Android/desktop) or *Share › Add to Home Screen* (iPhone). It works offline,
+keeps notes and progress in the browser (IndexedDB, with backup download/restore), imports from StudyOS with the same passcode,
+and uses the same Render server for AI when signed in. Plain JavaScript, no build step: `cd web && python3 -m http.server 8080`.
+
 ## Online (free)
 The backend runs free on Render + Neon + Gemini, and GitHub Actions builds the APK. Step-by-step: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#option-b-fully-free-online-recommended-to-start). To install on a phone, open [Releases › latest](https://github.com/Mzwit/smartstudy-ai/releases/latest) and download `SmartStudyAI.apk`.
 

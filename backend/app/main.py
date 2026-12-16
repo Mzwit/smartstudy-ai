@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .ai.providers import build_provider
@@ -36,6 +37,15 @@ app = FastAPI(
     lifespan=lifespan,
     docs_url="/docs" if not get_settings().is_production else None,
     redoc_url=None,
+)
+
+# Bearer tokens, no cookies: credentials stay off, so only the listed sites can call from a browser.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=86400,
 )
 
 
