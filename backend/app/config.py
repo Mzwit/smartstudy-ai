@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1"
     ai_timeout_seconds: float = 60
+    # Upper bound on an answer; shorter answers come back sooner.
+    ai_max_output_tokens: int = 2048
     # Rough per-user daily cap on AI tokens (characters / 4), so a free key is not exhausted.
     daily_token_budget: int = 200_000
 

@@ -19,7 +19,14 @@ async def lifespan(app: FastAPI):
     if not s.is_production:
         Base.metadata.create_all(engine)  # production uses Alembic migrations
     app.state.ai_provider = build_provider(s)
+    warm = getattr(app.state.ai_provider, "warm_up", None)
+    if warm:
+        import asyncio
+        app.state.warm_task = asyncio.create_task(warm())
     yield
+    close = getattr(app.state.ai_provider, "aclose", None)
+    if close:
+        await close()
 
 
 app = FastAPI(

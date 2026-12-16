@@ -57,6 +57,50 @@ async def test_gemini_auto_discovers_model_and_retries_on_429(monkeypatch):
     assert len(transport.calls) == 3  # list, 429, retry
 
 
+@pytest.mark.anyio
+async def test_gemini_is_tuned_for_speed(monkeypatch):
+    """Minimal thinking first, step down to low when refused, remember it, reuse one connection."""
+    bodies = []
+
+    def handler(req: httpx.Request, n: int):
+        if req.url.path.endswith("/models"):
+            return httpx.Response(200, json={"models": [{"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]}]})
+        body = json.loads(req.content)
+        bodies.append(body)
+        if body["generationConfig"].get("thinkingConfig", {}).get("thinkingLevel") == "minimal":
+            return httpx.Response(400, json={"error": {"message": "Thinking level MINIMAL is not supported for this model."}})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [
+            {"text": "plan", "thought": True}, {"text": "{\"ok\": 1}"}]}}]})
+
+    transport = FakeTransport(handler)
+    real = httpx.AsyncClient
+    made = []
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: made.append(1) or real(transport=transport, **kw))
+    p = GeminiProvider(Settings(gemini_api_key="k", gemini_model="auto"))
+    await p.warm_up()
+    assert p.model == "gemini-3.8-flash"
+    text, _ = await p.complete_json("sys", "q1")
+    assert json.loads(text) == {"ok": 1}  # thought parts are dropped
+    await p.complete_json("sys", "q2")
+    levels = [b["generationConfig"]["thinkingConfig"]["thinkingLevel"] for b in bodies]
+    assert levels == ["minimal", "low", "low"]  # learned once, not retried every time
+    assert all(b["generationConfig"]["maxOutputTokens"] == 2048 for b in bodies)
+    assert len(made) == 1  # one kept-alive client for everything
+    await p.aclose()
+
+
+def test_auto_lite_prefers_flash_lite():
+    models = [{"name": f"models/{n}", "supportedGenerationMethods": ["generateContent"]}
+              for n in ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")]
+    assert pick_gemini_model(models, prefer_lite=True) == "gemini-3.5-flash-lite"
+    assert pick_gemini_model(models) == "gemini-3.8-flash"
+
+
+def test_missing_gemini_key_falls_back_to_rules():
+    from app.ai.providers import build_provider
+    assert build_provider(Settings(ai_provider="gemini", gemini_api_key=None)) is None
+
+
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
