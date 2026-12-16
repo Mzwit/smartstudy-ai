@@ -48,7 +48,7 @@ class ConceptAnalyzer @Inject constructor(
     private val clock: Clock,
 ) {
     /** @return a note for the student when AI could not be used, else null. */
-    suspend fun analyze(doc: DocumentEntity, pages: List<DocumentPageEntity>): String? {
+    suspend fun analyze(doc: DocumentEntity, pages: List<DocumentPageEntity>, allowAi: Boolean = true): String? {
         val byNumber = pages.associateBy { it.pageNumber }
         val now = clock.millis()
         val topicIds = HashMap<String, String>()
@@ -83,7 +83,7 @@ class ConceptAnalyzer @Inject constructor(
         }
 
         // 2. AI, when signed in and allowed. Its output is labelled by the server (lecture vs AI wording).
-        if (!settings.device.first().aiEnabled || !api.isSignedIn) return null
+        if (!allowAi || !settings.device.first().aiEnabled || !api.isSignedIn) return null
         val byId = pages.associateBy { it.id }
         return try {
             for (chunk in pages.chunked(40)) {

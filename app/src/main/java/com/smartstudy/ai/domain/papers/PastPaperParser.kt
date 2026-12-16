@@ -29,11 +29,14 @@ data class ParsedPaper(val info: PaperInfo, val questions: List<ParsedQuestion>)
  * Rules only; the backend AI parser refines this when online.
  */
 object PastPaperParser {
-    private val QUESTION_HEAD = Regex("""^(?:QUESTION|Question)\s+(\d{1,2})\b[.:)]?\s*(.*)$""")
+    private val NUMBER_WORDS = listOf("ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN")
+    /** "QUESTION 2", "Question 2:", "QUESTION TWO {25}: ..." */
+    private val QUESTION_HEAD = Regex(
+        """^(?:QUESTION|Question)\s+(\d{1,2}|${NUMBER_WORDS.joinToString("|")}|${NUMBER_WORDS.joinToString("|") { it.lowercase().replaceFirstChar(Char::uppercase) }})\b\s*(?:\{\s*\d{1,3}\s*\})?[.:)]?\s*(.*)$""")
     private val NUMBERED = Regex("""^(\d{1,2})[.)]\s+(.+)$""")
     private val SUB = Regex("""^(?:\(([a-h])\)|([a-h])[.)]\s)\s*(.*)$""")
     private val ROMAN = Regex("""^(?:\((i{1,3}|iv|vi{0,3}|ix|x)\)|(i{1,3}|iv|vi{0,3}|ix|x)[.)]\s)\s*(.*)$""")
-    private val MARKS = Regex("""[\[(]\s*(\d{1,3})\s*(?:marks?|mks?|pts?|points?)?\s*[\])]|\b(\d{1,3})\s*marks?\b""", RegexOption.IGNORE_CASE)
+    private val MARKS = Regex("""[\[({]\s*(\d{1,3})\s*(?:marks?|mks?|pts?|points?)?\s*[\])}]|\b(\d{1,3})\s*marks?\b""", RegexOption.IGNORE_CASE)
     private val OPTION = Regex("""^\(?([A-Da-d])[.)]\s+(.{1,200})$""")
     private val WRITE_CODE = Regex("""\bwrite (?:an? )?(?:[\w+#]+ ){0,2}(?:program|function|method|class|code|script)\b""")
     private val YEAR = Regex("""\b(19[89]\d|20[0-4]\d)\b""")
@@ -96,7 +99,7 @@ object PastPaperParser {
                 val roman = ROMAN.matchEntire(line)
                 when {
                     head != null -> {
-                        number = head.groupValues[1]; letter = ""
+                        number = questionNumber(head.groupValues[1]); letter = ""
                         start(number!!, "", head.groupValues[2], page.number)
                     }
                     number != null && roman != null && letter.isNotEmpty() ->
@@ -119,6 +122,9 @@ object PastPaperParser {
             build(b, stem)
         }
     }
+
+    private fun questionNumber(raw: String): String =
+        raw.toIntOrNull()?.toString() ?: (NUMBER_WORDS.indexOf(raw.uppercase()) + 1).toString()
 
     private fun looksLikeQuestionStart(rest: String): Boolean = rest.length > 10 && rest.first().isUpperCase()
 
@@ -158,7 +164,7 @@ object PastPaperParser {
             WRITE_CODE.containsMatchIn(t) || has("implement a", "code segment", "program that") -> QuestionType.PROGRAMMING
             has("algorithm", "pseudocode", "pseudo-code", "flowchart") -> QuestionType.ALGORITHM_DESIGN
             has("subnet", "configure", "ip address", "vlan", "router", "routing table", "cidr") -> QuestionType.NETWORK_CONFIGURATION
-            has("calculate", "compute", "solve", "determine the value", "how many") -> QuestionType.MATHEMATICAL
+            has("calculate", "compute", "solve the", "solve for", "determine the value", "how many") -> QuestionType.MATHEMATICAL
             has("compare", "differentiate", "distinguish", "difference between", "contrast", " versus ", " vs ") -> QuestionType.COMPARE
             has("scenario", "case study", "you have been", "you are a") ||
                 (has("company", "organisation", "organization", "business", "client", "school", "hospital", "bank") &&

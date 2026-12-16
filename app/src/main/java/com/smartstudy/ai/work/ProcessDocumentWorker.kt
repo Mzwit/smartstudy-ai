@@ -48,7 +48,7 @@ class ProcessDocumentWorker @AssistedInject constructor(
                     if (n == 0) "No answers could be matched to that paper's question numbers." else "Matched answers to $n questions."
                 } ?: "Choose which paper this guide belongs to."
                 DocumentCategory.ASSIGNMENT -> null
-                else -> concepts.analyze(doc, pages)
+                else -> concepts.analyze(doc, pages, inputData.getBoolean(ALLOW_AI, true))
             }
             dao.setStatus(id, DocumentStatus.ANALYSED, note, pages.size, clock.millis())
             Result.success()
@@ -64,5 +64,6 @@ class ProcessDocumentWorker @AssistedInject constructor(
         const val YEAR = "year"
         const val SESSION = "session"
         const val GUIDE_FOR = "guide_for"
+        const val ALLOW_AI = "allow_ai"
     }
 }

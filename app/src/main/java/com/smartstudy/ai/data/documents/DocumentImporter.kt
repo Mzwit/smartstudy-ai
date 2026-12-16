@@ -95,15 +95,19 @@ class DocumentImporter @Inject constructor(
             }
         }
 
-    fun enqueue(documentId: String, details: PaperDetails = PaperDetails()) {
+    /**
+     * @param queue when set, documents in the same queue are analysed one after another
+     *   (a bulk import must not hit the free AI tier with many requests at once).
+     */
+    fun enqueue(documentId: String, details: PaperDetails = PaperDetails(), allowAi: Boolean = true, queue: String? = null) {
         val data = Data.Builder().putString(ProcessDocumentWorker.DOC_ID, documentId)
+            .putBoolean(ProcessDocumentWorker.ALLOW_AI, allowAi)
             .putInt(ProcessDocumentWorker.YEAR, details.year ?: -1)
             .putString(ProcessDocumentWorker.SESSION, details.session)
             .putString(ProcessDocumentWorker.GUIDE_FOR, details.guideForPaperId).build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            "doc-$documentId", ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<ProcessDocumentWorker>().setInputData(data).build(),
-        )
+        val request = OneTimeWorkRequestBuilder<ProcessDocumentWorker>().setInputData(data).build()
+        if (queue != null) WorkManager.getInstance(context).enqueueUniqueWork(queue, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        else WorkManager.getInstance(context).enqueueUniqueWork("doc-$documentId", ExistingWorkPolicy.KEEP, request)
     }
 
     suspend fun delete(documentId: String) = withContext(Dispatchers.IO) {

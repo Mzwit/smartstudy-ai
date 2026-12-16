@@ -111,6 +111,13 @@ interface HierarchyDao {
     @Query("SELECT COUNT(*) FROM modules WHERE deletedAt IS NULL")
     suspend fun countModules(): Int
 
+    /** Includes deleted modules: the (semester, code) pair is unique either way. */
+    @Query("SELECT * FROM modules WHERE semesterId = :semesterId AND code = :code COLLATE NOCASE LIMIT 1")
+    suspend fun moduleByCode(semesterId: String, code: String): ModuleEntity?
+
+    @Query("UPDATE modules SET deletedAt = NULL, updatedAt = :now, syncState = 'DIRTY' WHERE id = :id")
+    suspend fun restoreModule(id: String, now: Long)
+
     @Query("SELECT COUNT(*) FROM modules WHERE deletedAt IS NULL AND isProgramming = 1")
     suspend fun countProgrammingModules(): Int
 

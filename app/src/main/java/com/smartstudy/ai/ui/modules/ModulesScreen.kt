@@ -89,6 +89,7 @@ fun ModulesScreen(onOpenModule: (String) -> Unit, vm: ModulesViewModel = hiltVie
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<ModuleSummary?>(null) }
     var deleting by remember { mutableStateOf<ModuleSummary?>(null) }
+    var importing by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -118,6 +119,9 @@ fun ModulesScreen(onOpenModule: (String) -> Unit, vm: ModulesViewModel = hiltVie
             ) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("Add module") }
         }
         item {
+            TextButton(onClick = { importing = true }, modifier = Modifier.fillMaxWidth()) { Text("Import my modules from StudyOS") }
+        }
+        item {
             Text(
                 "Open a module to upload lecture notes, slides, photos of notes, past papers and marking guides. Cards and questions are made from them automatically.",
                 fontSize = 12.sp, color = StudyTheme.colors.muted, modifier = Modifier.padding(vertical = 8.dp),
@@ -125,6 +129,7 @@ fun ModulesScreen(onOpenModule: (String) -> Unit, vm: ModulesViewModel = hiltVie
         }
     }
 
+    if (importing) com.smartstudy.ai.ui.studyos.StudyOsImportDialog(onDismiss = { importing = false })
     if (adding) AddModuleDialog(error = s.error, onDismiss = { adding = false }) { code, name, prog -> vm.add(code, name, prog) { adding = false } }
     renaming?.let { m -> RenameDialog(m, onDismiss = { renaming = null }) { vm.rename(m.id, it); renaming = null } }
     deleting?.let { m ->

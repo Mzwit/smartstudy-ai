@@ -97,6 +97,7 @@ fun SettingsScreen(onBack: () -> Unit, onAccount: () -> Unit, vm: SettingsViewMo
     val msg by vm.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(vm::export) }
     val c = StudyTheme.colors
 
@@ -147,12 +148,19 @@ fun SettingsScreen(onBack: () -> Unit, onAccount: () -> Unit, vm: SettingsViewMo
             }
         }
 
+        Group("StudyOS") {
+            Text("Bring in the modules, notes and past papers from your StudyOS website. Run it again any time to add what is new.", fontSize = 13.sp, color = c.muted)
+            OutlinedButton(onClick = { importing = true }, modifier = Modifier.fillMaxWidth()) { Text("Import from StudyOS") }
+        }
+
         Group("Your data") {
             Text("Your notes and progress are stored encrypted on this phone. Nothing is used to train AI models.", fontSize = 13.sp, color = c.muted)
             OutlinedButton(onClick = { exporter.launch("smartstudy-export.zip") }, modifier = Modifier.fillMaxWidth()) { Text("Export all my data") }
             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete all my data", color = MaterialTheme.colorScheme.error) }
         }
     }
+
+    if (importing) com.smartstudy.ai.ui.studyos.StudyOsImportDialog(onDismiss = { importing = false })
 
     if (confirmDelete) {
         var server by remember { mutableStateOf(d.signedInEmail != null) }
