@@ -31,6 +31,7 @@ import javax.inject.Inject
 class MainActivity : FragmentActivity() {
     @Inject lateinit var settings: AppSettings
     @Inject lateinit var library: LibraryRepository
+    @Inject lateinit var study: com.smartstudy.ai.domain.repository.StudyRepository
 
     private var openTarget by mutableStateOf<String?>(null)
     private var unlocked by mutableStateOf(false)
@@ -44,6 +45,7 @@ class MainActivity : FragmentActivity() {
         Channels.create(this)
         Scheduler.start(this)
         lifecycleScope.launch { runCatching { library.resumeUnfinished() } }
+        lifecycleScope.launch { runCatching { study.removeSampleModules() } }
         lifecycleScope.launch {
             settings.device.collect { d ->
                 dark = d.darkTheme

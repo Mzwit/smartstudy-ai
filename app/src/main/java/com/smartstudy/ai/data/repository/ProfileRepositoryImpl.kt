@@ -81,8 +81,6 @@ class ProfileRepositoryImpl @Inject constructor(
                     )
                 }
         }
-        // Sample content first: setting the user switches the UI to Home, which builds today's challenge.
-        if (input.loadSampleContent) studyRepository.loadSampleContent()
         settings.setCurrentUser(userId)
     }
 

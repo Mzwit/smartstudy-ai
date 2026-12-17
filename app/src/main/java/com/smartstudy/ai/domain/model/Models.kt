@@ -27,7 +27,6 @@ data class OnboardingInput(
     val academicYear: String,
     val semester: String,
     val modules: List<NewModule>,
-    val loadSampleContent: Boolean,
     val settings: LearningSettings,
 )
 

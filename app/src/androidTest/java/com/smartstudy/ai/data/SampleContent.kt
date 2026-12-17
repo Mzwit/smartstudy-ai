@@ -1,4 +1,4 @@
-package com.smartstudy.ai.data.sample
+package com.smartstudy.ai.data
 
 import com.smartstudy.ai.domain.model.CardKind
 import com.smartstudy.ai.domain.model.QuestionType

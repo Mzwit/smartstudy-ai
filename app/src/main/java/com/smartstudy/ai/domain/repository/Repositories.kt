@@ -39,8 +39,8 @@ interface StudyRepository {
     suspend fun setBookmarked(cardId: String, bookmarked: Boolean)
     suspend fun reportCard(cardId: String, note: String)
 
-    /** Inserts the labelled sample Computer Science module (idempotent). */
-    suspend fun loadSampleContent()
+    /** Removes the sample module that older versions added, keeping the student's own modules. */
+    suspend fun removeSampleModules()
 }
 
 interface ChallengeRepository {

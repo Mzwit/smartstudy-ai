@@ -10,7 +10,6 @@ import com.smartstudy.ai.data.local.entity.RevisionScheduleEntity
 import com.smartstudy.ai.data.local.entity.TopicEntity
 import com.smartstudy.ai.data.local.entity.XpTransactionEntity
 import com.smartstudy.ai.data.prefs.AppSettings
-import com.smartstudy.ai.data.sample.SampleContent
 import com.smartstudy.ai.domain.model.AcademicPath
 import com.smartstudy.ai.domain.model.ContentOrigin
 import com.smartstudy.ai.domain.model.ModuleSummary
@@ -54,7 +53,7 @@ class StudyRepositoryImpl @Inject constructor(
                 lectureCount = r.lectureCount, paperCount = r.paperCount, cardCount = r.cardCount,
                 questionCount = r.questionCount,
                 masteredPercent = ProgressRules.percent(r.masteredCount, r.cardCount + r.questionCount),
-                isSample = r.module.code == SampleContent.MODULE_CODE,
+                isSample = r.module.code == LEGACY_SAMPLE_CODE,
             )
         }
     }
@@ -131,49 +130,8 @@ class StudyRepositoryImpl @Inject constructor(
     override suspend fun reportCard(cardId: String, note: String) =
         cardDao.report(cardId, note.ifBlank { "Reported as incorrect" }, clock.millis())
 
-    override suspend fun loadSampleContent() {
-        val semesterId = hierarchyDao.currentSemesterId() ?: return
-        if (hierarchyDao.countModuleCode(semesterId, SampleContent.MODULE_CODE) > 0) return
-        val now = clock.millis()
-        val moduleId = UUID.randomUUID().toString()
-        db.withTransaction {
-            hierarchyDao.insertModule(
-                ModuleEntity(moduleId, semesterId, SampleContent.MODULE_CODE, SampleContent.MODULE_NAME,
-                    isProgramming = true, colorIndex = 5, createdAt = now, updatedAt = now),
-            )
-            val topicIds = SampleContent.topics.associateWith { UUID.randomUUID().toString() }
-            hierarchyDao.insertTopics(topicIds.map { (name, id) -> TopicEntity(id, moduleId, name, updatedAt = now) })
-
-            cardDao.insertAll(SampleContent.cards.map { s ->
-                LearningCardEntity(
-                    id = UUID.randomUUID().toString(), moduleId = moduleId, topicId = topicIds[s.topic],
-                    kind = s.kind, question = s.question, answer = s.answer, example = s.example,
-                    keyTerms = s.keyTerms.joinToString("|"), sourceLabel = "Sample content",
-                    origin = ContentOrigin.SAMPLE, createdAt = now, updatedAt = now,
-                )
-            })
-
-            val questions = SampleContent.questions.mapIndexed { i, s ->
-                ExamQuestionEntity(
-                    id = UUID.randomUUID().toString(), paperId = null, moduleId = moduleId, topicId = topicIds[s.topic],
-                    number = "S${i + 1}", text = s.text, marks = s.marks, type = s.type,
-                    programmingLanguage = s.language,
-                    optionsJson = s.options.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() },
-                    correctOptionIndex = s.correctOption, origin = ContentOrigin.SAMPLE,
-                    createdAt = now, updatedAt = now,
-                )
-            }
-            examDao.insertQuestions(questions)
-            examDao.insertGuides(questions.zip(SampleContent.questions).map { (q, s) ->
-                MarkingGuideEntity(
-                    id = UUID.randomUUID().toString(), questionId = q.id, documentId = null,
-                    expectedAnswer = s.expectedAnswer,
-                    rubricJson = JSONArray(s.keyTerms).toString(),
-                    origin = ContentOrigin.SAMPLE, updatedAt = now,
-                )
-            })
-        }
-    }
+    /** Older versions could add a built-in sample module; only the student's own modules are kept. */
+    override suspend fun removeSampleModules() = hierarchyDao.softDeleteModuleCode(LEGACY_SAMPLE_CODE, clock.millis())
 
     private fun today(): Long = LocalDate.now(clock).toEpochDay()
 }
@@ -188,3 +146,5 @@ internal fun ReviewState.toEntity(type: ReviewItemType, itemId: String, moduleId
     repetitions = repetitions, lapses = lapses, dueAt = dueAtMillis, lastReviewedAt = lastReviewedAtMillis,
     lastLapseAt = lastLapseAtMillis, status = SpacedRepetitionEngine.status(this, now),
 )
+
+private const val LEGACY_SAMPLE_CODE = "SAMPLE"

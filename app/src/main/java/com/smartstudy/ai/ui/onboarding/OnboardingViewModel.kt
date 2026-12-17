@@ -27,7 +27,6 @@ data class OnboardingState(
     val draftCode: String = "",
     val draftName: String = "",
     val draftProgramming: Boolean = false,
-    val loadSample: Boolean = true,
     val settings: LearningSettings = LearningSettings(),
     val saving: Boolean = false,
     val error: String? = null,
@@ -89,7 +88,7 @@ class OnboardingViewModel @Inject constructor(private val profiles: ProfileRepos
             runCatching {
                 profiles.completeOnboarding(
                     OnboardingInput(s.name, s.university, s.faculty, s.programme, s.academicYear, s.semester,
-                        modules, s.loadSample, s.settings),
+                        modules, s.settings),
                 )
             }.onFailure { e -> _state.update { it.copy(saving = false, error = e.message ?: "Could not save. Try again.") } }
             // On success the root screen switches to the app as soon as the profile appears.

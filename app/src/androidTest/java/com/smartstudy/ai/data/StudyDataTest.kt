@@ -60,10 +60,17 @@ class StudyDataTest {
 
     @After fun tearDown() = db.close()
 
-    private suspend fun onboard(sample: Boolean) = profiles.completeOnboarding(
-        OnboardingInput("Test", "Uni", "Faculty", "BSc IT", "Year 4", "Semester 1",
-            listOf(NewModule("PRM 212", "Project Management", false)), sample, LearningSettings()),
-    )
+    private suspend fun onboard(sample: Boolean) {
+        profiles.completeOnboarding(OnboardingInput("Test", "Uni", "Faculty", "BSc IT", "Year 4", "Semester 1",
+            listOf(NewModule("PRM 212", "Project Management", false)), LearningSettings()))
+        if (sample) seedSampleModule(db, clock)
+    }
+
+    @Test fun sampleModuleFromOlderVersionsIsRemoved() = runTest {
+        onboard(sample = true)
+        study.removeSampleModules()
+        assertEquals(listOf("PRM 212"), study.observeModules().first().map { it.code })
+    }
 
     @Test fun onboardingCreatesHierarchyAndModules() = runTest {
         onboard(sample = false)

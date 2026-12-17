@@ -167,18 +167,8 @@ private fun ModulesStep(s: OnboardingState, vm: OnboardingViewModel) {
 }
 
 @Composable
-private fun MaterialsStep(s: OnboardingState, vm: OnboardingViewModel) {
-    StepTitle("Your lecture materials", "Right after setup, open a module in My Modules and upload PDF, PowerPoint, Word, text or photos of handwritten notes. Cards are made from them automatically. You can also try a sample module now.")
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Add the sample module", style = MaterialTheme.typography.titleMedium)
-                Text("12 learning cards and 14 practice questions, labelled \"Sample\". Delete it any time.",
-                    style = MaterialTheme.typography.bodySmall, color = StudyTheme.colors.muted)
-            }
-            Switch(s.loadSample, { v -> vm.update { it.copy(loadSample = v) } })
-        }
-    }
+private fun MaterialsStep(@Suppress("UNUSED_PARAMETER") s: OnboardingState, @Suppress("UNUSED_PARAMETER") vm: OnboardingViewModel) {
+    StepTitle("Your lecture materials", "Right after setup, open a module in My Modules and upload PDF, PowerPoint, Word, text or photos of handwritten notes, or import everything from StudyOS. Cards and questions are made only from your own materials.")
 }
 
 @Composable
