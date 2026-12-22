@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ class DocumentViewerViewModel @Inject constructor(handle: SavedStateHandle, libr
 }
 
 /** The extracted text, page by page, so every card's "source" can be checked against the notes. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentViewerScreen(documentId: String, focusPageId: String?, onBack: () -> Unit, vm: DocumentViewerViewModel = hiltViewModel()) {
     val doc by vm.document.collectAsStateWithLifecycle()
@@ -57,10 +59,30 @@ fun DocumentViewerScreen(documentId: String, focusPageId: String?, onBack: () ->
         if (i >= 0) list.scrollToItem(i)
     }
     val unit = if (doc?.mimeType?.endsWith("presentation") == true) "Slide" else "Page"
+    // Notes open as slides (a few key points per heading); the full text is one tab away.
+    // A link to a specific page (a card's source) opens the full text at that page.
+    var slidesMode by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(focusPageId == null) }
+    val title = doc?.fileName.orEmpty().substringBeforeLast('.')
+    val slides by androidx.compose.runtime.produceState(emptyList<com.smartstudy.ai.domain.slides.Slide>(), pages) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.smartstudy.ai.domain.slides.SlideBuilder.build(pages.map { it.pageNumber to it.text }, title.substringAfter(' ').ifBlank { "Notes" })
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
-            Text(doc?.fileName.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(doc?.fileName.orEmpty().substringBeforeLast('.'), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            listOf(true to "Slides (${slides.size})", false to "Full text").forEachIndexed { i, (mode, label) ->
+                androidx.compose.material3.SegmentedButton(selected = slidesMode == mode, onClick = { slidesMode = mode },
+                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+            }
+        }
+        if (slidesMode) {
+            if (slides.isEmpty()) Text("Making slides…", Modifier.padding(20.dp), color = StudyTheme.colors.muted)
+            else com.smartstudy.ai.ui.engage.SlideDeck(slides, Modifier.fillMaxSize().padding(16.dp), sourceLabel = unit.lowercase())
+            return@Column
         }
         LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {

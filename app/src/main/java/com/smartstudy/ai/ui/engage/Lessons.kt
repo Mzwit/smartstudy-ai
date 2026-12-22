@@ -95,6 +95,8 @@ data class LessonState(
     val title: String = "", val code: String = "", val part: Int = 0, val parts: Int = 0,
     val phase: LessonPhase = LessonPhase.PREPARING, val captions: List<String> = emptyList(), val piece: Int = -1,
     val heard: String = "", val ai: Boolean = false, val message: String? = null,
+    /** Slides for the part being taught; the screen shows them instead of the full text. */
+    val slides: List<com.smartstudy.ai.domain.slides.Slide> = emptyList(),
 )
 
 @HiltViewModel
@@ -116,6 +118,7 @@ class LessonsViewModel @Inject constructor(
     private var docId: String? = null
     private var pages: List<com.smartstudy.ai.data.local.entity.DocumentPageEntity> = emptyList()
     private var parts: List<List<Int>> = emptyList()
+    private var allSlides: List<com.smartstudy.ai.domain.slides.Slide> = emptyList()
     private val history = mutableListOf<ApiTurn>()
     private val cache = HashMap<Int, Pair<String, Boolean>>()
     private var loop: Job? = null
@@ -143,6 +146,9 @@ class LessonsViewModel @Inject constructor(
             val row = tracker.chapters().firstOrNull { it.first.id == id }?.second ?: run { _lesson.update { it.copy(phase = LessonPhase.ERROR, message = "Chapter not found") }; return@launch }
             pages = db.documentDao().pages(id)
             parts = Lessons.parts(pages.map { it.text })
+            allSlides = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.smartstudy.ai.domain.slides.SlideBuilder.build(pages.map { it.pageNumber to it.text }, row.name.substringAfter(' ').substringBeforeLast('.'))
+            }
             val start = store.lessonPosition.first()?.takeIf { it.documentId == id }?.part?.coerceIn(0, maxOf(0, parts.size - 1)) ?: 0
             _lesson.value = LessonState(title = row.name.substringAfter(' ').ifBlank { row.name }, code = row.moduleCode, part = start, parts = parts.size)
             if (parts.isEmpty()) { _lesson.update { it.copy(phase = LessonPhase.ERROR, message = "This chapter has no text to teach.") }; return@launch }
@@ -156,7 +162,8 @@ class LessonsViewModel @Inject constructor(
         while (_lesson.value.part < parts.size) {
             val i = _lesson.value.part
             store.setPosition(docId!!, i)
-            _lesson.update { it.copy(phase = LessonPhase.PREPARING, piece = -1, heard = "") }
+            val partSlides = com.smartstudy.ai.domain.slides.SlideBuilder.forPages(allSlides, parts[i].mapNotNull { pages.getOrNull(it)?.pageNumber })
+            _lesson.update { it.copy(phase = LessonPhase.PREPARING, piece = -1, heard = "", slides = partSlides) }
             val (text, ai) = cache.getOrPut(i) { explain(i) }
             if (i + 1 < parts.size && i + 1 !in cache) viewModelScope.launch { cache.getOrPut(i + 1) { explain(i + 1) } }
             _lesson.update { it.copy(phase = LessonPhase.TEACHING, captions = Lessons.speechPieces(text), ai = ai) }
@@ -244,7 +251,9 @@ class LessonsViewModel @Inject constructor(
         if (aiOn()) {
             val intro = if (i == 0) "Start the lesson on \"${_lesson.value.title}\". Greet the student briefly and say what this chapter covers. " else ""
             val outro = if (i == parts.size - 1) " This is the last part: finish with a short summary of the whole chapter." else ""
-            val msg = "${intro}Teach part ${i + 1} of ${parts.size}.$outro"
+            val outline = com.smartstudy.ai.domain.slides.SlideBuilder.forPages(allSlides, idx.mapNotNull { pages.getOrNull(it)?.pageNumber })
+                .joinToString("\n") { sl -> "Slide: ${sl.title}\n" + sl.bullets.joinToString("\n") { b -> "- $b" } }.take(1500)
+            val msg = "${intro}Teach part ${i + 1} of ${parts.size}, following these slides in order, one point at a time:\n$outline\n$outro"
             tutor(msg, "lesson", passages(idx))?.let { return it to true }
         }
         return Lessons.readAloud(_lesson.value.title, idx.map { pages[it].text }, i, parts.size) to false
@@ -366,13 +375,18 @@ fun LessonPlayerScreen(documentId: String, onBack: () -> Unit, vm: LessonsViewMo
                 Orb(s.phase)
                 Text(phaseText(s), fontSize = 13.sp, color = StudyTheme.colors.muted)
             }
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                s.captions.forEachIndexed { i, p ->
-                    Text(p, fontSize = 17.sp, lineHeight = 25.sp,
-                        color = when { i == s.piece -> MaterialTheme.colorScheme.onSurface; i < s.piece -> StudyTheme.colors.soft; else -> StudyTheme.colors.muted },
-                        fontWeight = if (i == s.piece) FontWeight.Medium else FontWeight.Normal)
+            when {
+                s.message != null -> Text(s.message!!, color = StudyTheme.colors.danger)
+                s.phase == LessonPhase.DONE -> Text(s.captions.firstOrNull().orEmpty(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                // While answering a question, the answer is shown as text; otherwise the part's slides.
+                s.phase == LessonPhase.ANSWERING || s.slides.isEmpty() -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    s.captions.forEachIndexed { i, p ->
+                        Text(p, fontSize = 16.sp, lineHeight = 23.sp,
+                            color = if (i == s.piece) MaterialTheme.colorScheme.onSurface else StudyTheme.colors.muted,
+                            fontWeight = if (i == s.piece) FontWeight.Medium else FontWeight.Normal)
+                    }
                 }
-                s.message?.let { Text(it, color = StudyTheme.colors.danger) }
+                else -> LessonSlide(s.slides, s.piece, s.captions.size, s.captions.getOrNull(s.piece))
             }
         }
         if (s.heard.isNotBlank()) Text("You: ${s.heard}", fontSize = 13.sp, color = StudyTheme.colors.soft)
