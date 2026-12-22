@@ -57,6 +57,17 @@ interface DocumentDao {
     )
     suspend fun studyPages(moduleId: String?): List<PageRow>
 
+    /** Lecture notes that can be taught as voice lessons, with their module. */
+    @Query(
+        """
+        SELECT d.id AS id, d.moduleId AS moduleId, d.fileName AS name, m.code AS moduleCode, m.colorIndex AS colorIndex,
+               m.createdAt AS moduleCreated, d.pageCount AS pageCount
+        FROM documents d JOIN modules m ON m.id = d.moduleId AND m.deletedAt IS NULL
+        WHERE d.deletedAt IS NULL AND d.category = 'LECTURE_MATERIAL' AND d.pageCount > 0
+        """,
+    )
+    suspend fun lessonDocuments(): List<LessonDocRow>
+
     @Query("SELECT * FROM documents WHERE status IN ('PENDING','EXTRACTING') AND deletedAt IS NULL")
     suspend fun unfinished(): List<DocumentEntity>
 
@@ -209,3 +220,8 @@ interface CodingDao {
     @Query("SELECT COUNT(*) FROM coding_submissions")
     suspend fun count(): Int
 }
+
+data class LessonDocRow(
+    val id: String, val moduleId: String, val name: String, val moduleCode: String,
+    val colorIndex: Int, val moduleCreated: Long, val pageCount: Int,
+)

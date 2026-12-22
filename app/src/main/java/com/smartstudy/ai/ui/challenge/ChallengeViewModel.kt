@@ -18,6 +18,8 @@ import com.smartstudy.ai.domain.model.TodayChallenge
 import com.smartstudy.ai.domain.repository.ChallengeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.smartstudy.ai.domain.progress.XpRules
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -63,7 +65,11 @@ data class ChallengeUiState(
 class ChallengeViewModel @Inject constructor(
     private val repo: ChallengeRepository,
     private val marking: MarkingService,
+    private val tracker: com.smartstudy.ai.data.engage.EngagementTracker,
 ) : ViewModel() {
+    /** Correct answers in a row this session; shown as a flame and rewarded at 3, 5 and 10. */
+    private val _combo = MutableStateFlow(0)
+    val combo: StateFlow<Int> = _combo
     private val draft = MutableStateFlow(Draft())
     private val lastResult = MutableStateFlow<Pair<ChallengeQuestion, Evaluation>?>(null)
     private val catchingUp = MutableStateFlow(false)
@@ -105,7 +111,7 @@ class ChallengeViewModel @Inject constructor(
         if (q.correctOptionIndex != null) {
             if (d.selected == null) return
             val eval = OfflineAnswerEvaluator.evaluateChoice(d.selected, q.correctOptionIndex, q.marks)
-            save(q, d, selfMark = null, external = null) { lastResult.value = q to eval }
+            save(q, d, selfMark = null, external = null, correct = eval.isCorrect, partial = eval.marksAwarded > 0) { lastResult.value = q to eval }
             return
         }
         viewModelScope.launch {
@@ -125,13 +131,14 @@ class ChallengeViewModel @Inject constructor(
         val s = state.value
         val q = s.current ?: return
         val m = s.draft.aiMark ?: return
-        save(q, s.draft, null, ExternalMark(m.marksAwarded, m.isCorrect, m.feedback, m.improvedAnswer, m.evaluator)) {}
+        save(q, s.draft, null, ExternalMark(m.marksAwarded, m.isCorrect, m.feedback, m.improvedAnswer, m.evaluator),
+            correct = m.isCorrect, partial = m.marksAwarded > 0) {}
     }
 
     fun selfMark(mark: SelfMark) {
         val s = state.value
         val q = s.current ?: return
-        save(q, s.draft, mark, null) {}
+        save(q, s.draft, mark, null, correct = mark == SelfMark.CORRECT, partial = mark != SelfMark.WRONG) {}
     }
 
     fun skip() {
@@ -152,14 +159,22 @@ class ChallengeViewModel @Inject constructor(
         }
     }
 
-    private fun save(q: ChallengeQuestion, d: Draft, selfMark: SelfMark?, external: ExternalMark?, after: () -> Unit) {
+    private fun save(q: ChallengeQuestion, d: Draft, selfMark: SelfMark?, external: ExternalMark?, correct: Boolean, partial: Boolean, after: () -> Unit) {
         val challengeId = q.challengeId ?: state.value.challenge?.challengeId ?: return
         draft.update { it.copy(submitting = true) }
         val codeRun = if (q.type in CODE_TYPES && d.answer.isNotBlank())
             CodeRun(q.programmingLanguage ?: "Text", d.answer, d.run?.compiled, d.run?.stdout, d.run?.stderr) else null
         viewModelScope.launch {
+            val before = state.value.challenge
             repo.submitAnswer(challengeId, q.id, d.answer.ifBlank { null }, d.selected, selfMark, d.startedAt, external, codeRun)
             after()
+            _combo.value = if (correct) _combo.value + 1 else 0
+            runCatching {
+                tracker.answered(correct, if (correct) XpRules.CORRECT_ANSWER else if (partial) XpRules.PARTLY_CORRECT_ANSWER else 0, _combo.value)
+                val now = repo.observeTodayChallenge().first()
+                if (before != null && now != null && now.challengeId == before.challengeId && now.questions.size >= now.target &&
+                    before.answered < before.questions.size && now.answered >= now.questions.size) tracker.challengeCompleted()
+            }
         }
     }
 }

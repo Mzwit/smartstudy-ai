@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -78,11 +79,17 @@ object Routes {
     const val SETTINGS = "settings"
     const val ACCOUNT = "account"
     const val REPORT = "report/{id}"
+    const val GAMES = "games"
+    const val GAME = "game/{id}"
+    const val LESSONS = "lessons"
+    const val LESSON = "lesson/{id}"
 
     fun revision(mode: String = "due") = "revision?mode=$mode"
     fun module(id: String) = "module/$id"
     fun document(id: String, pageId: String? = null) = "document/$id" + (pageId?.let { "?pageId=$it" } ?: "")
     fun report(id: String) = "report/$id"
+    fun game(id: String) = "game/$id"
+    fun lesson(id: String) = "lesson/$id"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -102,7 +109,10 @@ fun SmartStudyRoot(openTarget: String? = null, onTargetHandled: () -> Unit = {},
         when (state) {
             RootState.Loading -> Unit
             RootState.NeedsOnboarding -> OnboardingScreen()
-            RootState.Ready -> MainShell(openTarget, onTargetHandled)
+            RootState.Ready -> {
+                MainShell(openTarget, onTargetHandled)
+                com.smartstudy.ai.ui.engage.CelebrationHost()
+            }
         }
     }
 }
@@ -135,11 +145,21 @@ private fun MainShell(openTarget: String?, onTargetHandled: () -> Unit) {
                     onOpenModules = { nav.navigateToTab(Routes.MODULES) },
                     onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                     onOpenBookmarks = { nav.navigate(Routes.revision("bookmarks")) },
+                    onOpenGames = { nav.navigate(Routes.GAMES) },
+                    onOpenLessons = { nav.navigate(Routes.LESSONS) },
                 )
             }
             composable(Routes.MODULES) { ModulesScreen(onOpenModule = { nav.navigate(Routes.module(it)) }) }
             composable(Routes.CHALLENGE) { ChallengeScreen(onOpenSettings = { nav.navigate(Routes.ACCOUNT) }) }
-            composable(Routes.TUTOR) { TutorScreen(onOpenSource = { doc, page -> nav.navigate(Routes.document(doc, page)) }, onSignIn = { nav.navigate(Routes.ACCOUNT) }) }
+            composable(Routes.TUTOR) {
+                androidx.compose.foundation.layout.Column {
+                    com.smartstudy.ai.ui.components.Panel(androidx.compose.ui.Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), padding = 12.dp,
+                        onClick = { nav.navigate(Routes.LESSONS) }) {
+                        Text("🎧  Voice lessons: your tutor teaches 2 chapters a day out loud", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    TutorScreen(onOpenSource = { doc, page -> nav.navigate(Routes.document(doc, page)) }, onSignIn = { nav.navigate(Routes.ACCOUNT) })
+                }
+            }
             composable(Routes.PROGRESS) { ProgressScreen(onOpenReport = { nav.navigate(Routes.report(it)) }, onSignIn = { nav.navigate(Routes.ACCOUNT) }) }
             composable(Routes.REVISION, arguments = listOf(navArgument("mode") { defaultValue = "due" })) { e ->
                 RevisionScreen(onClose = { nav.popBackStack() }, mode = e.arguments?.getString("mode") ?: "due")
@@ -154,6 +174,10 @@ private fun MainShell(openTarget: String?, onTargetHandled: () -> Unit) {
             }
             composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }, onAccount = { nav.navigate(Routes.ACCOUNT) }) }
             composable(Routes.ACCOUNT) { AccountScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.GAMES) { com.smartstudy.ai.ui.engage.GamesScreen(onBack = { nav.popBackStack() }, onPlay = { nav.navigate(Routes.game(it)) }) }
+            composable(Routes.GAME) { e -> com.smartstudy.ai.ui.engage.GamePlayScreen(e.arguments?.getString("id") ?: "speed", onBack = { nav.popBackStack() }) }
+            composable(Routes.LESSONS) { com.smartstudy.ai.ui.engage.LessonsScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(Routes.lesson(it)) }) }
+            composable(Routes.LESSON) { e -> com.smartstudy.ai.ui.engage.LessonPlayerScreen(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
             composable(Routes.REPORT) { e -> ModuleReportScreen(moduleId = e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
         }
     }

@@ -31,6 +31,7 @@ data class RevisionState(
 class RevisionViewModel @Inject constructor(
     handle: androidx.lifecycle.SavedStateHandle,
     private val study: StudyRepository,
+    private val tracker: com.smartstudy.ai.data.engage.EngagementTracker,
 ) : ViewModel() {
     val bookmarksMode: Boolean = handle.get<String>("mode") == "bookmarks"
     private val _state = MutableStateFlow(RevisionState())
@@ -51,6 +52,11 @@ class RevisionViewModel @Inject constructor(
         val seconds = ((System.currentTimeMillis() - shownAt) / 1000).coerceIn(0, 600)
         viewModelScope.launch {
             study.rateCard(card.id, rating, seconds)
+            runCatching {
+                val xp = if (rating == Rating.AGAIN || rating == Rating.DIFFICULT) com.smartstudy.ai.domain.progress.XpRules.DIFFICULT_CARD_REVISED
+                    else com.smartstudy.ai.domain.progress.XpRules.CARD_REVIEWED
+                tracker.cardReviewed(xp)
+            }
             _state.update { it.copy(index = it.index + 1, revealed = false, reviewed = it.reviewed + 1, message = null) }
             shownAt = System.currentTimeMillis()
         }

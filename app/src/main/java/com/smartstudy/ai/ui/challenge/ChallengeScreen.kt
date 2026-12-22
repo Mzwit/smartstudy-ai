@@ -82,9 +82,11 @@ import kotlinx.coroutines.delay
 @Composable
 fun ChallengeScreen(onOpenSettings: () -> Unit = {}, vm: ChallengeViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val combo by vm.combo.collectAsStateWithLifecycle()
     val ch = s.challenge
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         s.banner?.let { Text(it, fontSize = 13.sp, color = StudyTheme.colors.soft) }
+        com.smartstudy.ai.ui.engage.ComboChip(combo)
         when {
             s.loading -> Unit
             s.lastResult != null -> ChoiceResult(s.lastResult!!, onNext = vm::next)

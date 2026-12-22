@@ -17,6 +17,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -24,6 +25,15 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import javax.inject.Inject
+
+data class HomeExtras(
+    val quests: List<com.smartstudy.ai.domain.engage.Quest> = emptyList(),
+    val questsAllDone: Boolean = false,
+    val freezes: Int = 0,
+    val lessonsDone: Int = 0,
+    val lessonsPlanned: Int = 0,
+    val gameTerms: Int = 0,
+)
 
 data class HomeState(
     val loading: Boolean = true,
@@ -45,9 +55,29 @@ class HomeViewModel @Inject constructor(
     private val challenges: ChallengeRepository,
     progress: ProgressRepository,
     private val clock: Clock,
+    private val tracker: com.smartstudy.ai.data.engage.EngagementTracker,
+    private val engage: com.smartstudy.ai.data.engage.EngagementStore,
 ) : ViewModel() {
 
+    private val lessonsToday = kotlinx.coroutines.flow.MutableStateFlow(0 to 0)
+    private val gameTerms = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Quests, streak freezes, voice lessons and games for the Home cards. */
+    val extras: StateFlow<HomeExtras> = combine(tracker.observeQuests(), engage.freezesHeld, lessonsToday, gameTerms) { q, f, l, g ->
+        HomeExtras(q.quests, q.allDone, f, l.first, l.second, g)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeExtras())
+
+    fun refreshExtras() = viewModelScope.launch {
+        runCatching { tracker.dailyCheck() }
+        runCatching {
+            val plan = tracker.todaysPlan(); val taught = engage.taughtIds.first()
+            lessonsToday.value = plan.count { it in taught } to plan.size
+            gameTerms.value = com.smartstudy.ai.domain.engage.Games.playable(tracker.facts()).size
+        }
+    }
+
     init {
+        refreshExtras()
         // Build (or top up) today's challenge so Home shows real progress.
         viewModelScope.launch { runCatching { challenges.ensureTodayChallenge() } }
     }

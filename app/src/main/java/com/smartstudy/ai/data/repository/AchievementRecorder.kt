@@ -51,6 +51,7 @@ class AchievementRecorder @Inject constructor(
         for (a in earned.filter { it.name !in have }) {
             db.progressDao().insertAchievement(AchievementEntity(UUID.randomUUID().toString(), userId, a.name, now))
             Notifier.postSimple(context, Channels.PROGRESS, a.name.hashCode(), "Achievement unlocked: ${a.title}", "Nice work. Keep it going.", Notifier.OPEN_REVISION)
+            com.smartstudy.ai.data.engage.Celebrations.post(com.smartstudy.ai.data.engage.Celebration.Badge(a.title))
         }
     }
 

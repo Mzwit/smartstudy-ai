@@ -30,6 +30,7 @@ class ProgressRepositoryImpl @Inject constructor(
     private val db: SmartStudyDatabase,
     private val settings: AppSettings,
     private val clock: Clock,
+    private val engage: com.smartstudy.ai.data.engage.EngagementStore,
 ) : ProgressRepository {
 
     private data class Activity(val totals: TotalsRow, val days: List<DayRow>, val modules: List<ModuleAccuracyRow>, val xp: Int)
@@ -49,9 +50,9 @@ class ProgressRepositoryImpl @Inject constructor(
             db.challengeDao().observeTopicAccuracy(weekAgoMillis, 3),
         ) { mastered, tracked, bank, distinct, weak -> Memory(mastered, tracked, bank, distinct, weak) }
 
-        combine(activity, memory, p.observeAchievementCodes(userId)) { a, m, stored ->
+        combine(activity, memory, p.observeAchievementCodes(userId), engage.frozenDays) { a, m, stored, frozen ->
             val activeDays = a.days.filter { it.items > 0 }.map { it.day }.toSet()
-            val streak = ProgressRules.currentStreak(activeDays, today)
+            val streak = com.smartstudy.ai.domain.engage.Freezes.streak(activeDays, frozen, today)
             val readiness = ProgressRules.readinessScore(a.totals.attempted, a.totals.correct, m.mastered, m.tracked, m.distinct, m.bank)
             val earned = ProgressRules.earnedAchievements(a.totals.attempted, streak, 0, 0, readiness)
             val storedSet = stored.mapNotNull { code -> Achievement.entries.firstOrNull { it.name == code } }.toSet()

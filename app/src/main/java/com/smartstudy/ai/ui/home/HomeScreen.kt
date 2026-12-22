@@ -55,9 +55,13 @@ fun HomeScreen(
     onOpenModules: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBookmarks: () -> Unit,
+    onOpenGames: () -> Unit = {},
+    onOpenLessons: () -> Unit = {},
     vm: HomeViewModel = hiltViewModel(),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val x by vm.extras.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshExtras(); onPauseOrDispose { } }
     if (s.loading) return
     val c = StudyTheme.colors
 
@@ -85,6 +89,8 @@ fun HomeScreen(
                     Text(if (p.streakDays == 1) "1-day streak" else "${p.streakDays}-day streak",
                         color = Color(0xFFFBBF24), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
+                if (x.freezes > 0) Text("❄️ ${x.freezes}", fontSize = 13.sp, color = Color(0xFF93C5FD),
+                    modifier = Modifier.clip(CircleShape).background(Color(0xFF1E3A6E)).padding(horizontal = 10.dp, vertical = 6.dp))
                 Text(
                     "Level ${p.level.ordinal + 1} · ${p.level.title}", fontSize = 13.sp, color = c.soft,
                     modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer)
@@ -94,6 +100,20 @@ fun HomeScreen(
         }
 
         ChallengeHero(s, onOpenChallenge)
+        com.smartstudy.ai.ui.engage.QuestsCard(x.quests, x.questsAllDone)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Panel(Modifier.weight(1f), corner = 16.dp, padding = 14.dp, onClick = onOpenLessons) {
+                Text("🎧", fontSize = 24.sp)
+                Text("Voice lessons", fontWeight = FontWeight.SemiBold)
+                Text(if (x.lessonsPlanned == 0) "Add notes to start" else if (x.lessonsDone >= x.lessonsPlanned) "Done today ✓"
+                    else "${x.lessonsDone}/${x.lessonsPlanned} chapters today", fontSize = 12.sp, color = c.muted)
+            }
+            Panel(Modifier.weight(1f), corner = 16.dp, padding = 14.dp, onClick = onOpenGames) {
+                Text("🎮", fontSize = 24.sp)
+                Text("Quick games", fontWeight = FontWeight.SemiBold)
+                Text(if (x.gameTerms >= 4) "Speed round, match, true/false" else "Need 4+ term cards", fontSize = 12.sp, color = c.muted)
+            }
+        }
         if (s.catchUp > 0) {
             Panel(corner = 14.dp, padding = 12.dp, onClick = onOpenChallenge) {
                 Text("${s.catchUp} questions from earlier days are waiting. Catch up when you have time.", fontSize = 13.sp, color = c.soft)

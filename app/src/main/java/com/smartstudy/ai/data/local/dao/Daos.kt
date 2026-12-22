@@ -157,6 +157,16 @@ interface LearningCardDao {
     )
     suspend fun dueCards(now: Long, limit: Int): List<CardRow>
 
+    /** Cards for quick games, from modules that still exist, in random order. */
+    @Query(
+        """
+        SELECT c.* FROM learning_cards c JOIN modules m ON m.id = c.moduleId AND m.deletedAt IS NULL
+        WHERE c.deletedAt IS NULL AND c.reportedIncorrect = 0 AND (:moduleId IS NULL OR c.moduleId = :moduleId)
+        ORDER BY RANDOM() LIMIT 400
+        """,
+    )
+    suspend fun forGames(moduleId: String?): List<LearningCardEntity>
+
     @Query(
         """
         SELECT COUNT(*) FROM learning_cards c

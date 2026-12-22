@@ -67,6 +67,7 @@ class SettingsViewModel @Inject constructor(
     private val profiles: ProfileRepository,
     private val app: AppSettings,
     private val privacy: PrivacyService,
+    private val engage: com.smartstudy.ai.data.engage.EngagementStore,
 ) : ViewModel() {
     val learning = profiles.observeSettings().stateIn(viewModelScope, SharingStarted.Eagerly, LearningSettings())
     val device = app.device.stateIn(viewModelScope, SharingStarted.Eagerly, DeviceSettings())
@@ -78,6 +79,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun device(change: (DeviceSettings) -> DeviceSettings) = viewModelScope.launch { app.update(change) }
+    val engagePrefs = engage.prefs
+    fun engage(change: (com.smartstudy.ai.data.engage.EngagePrefs) -> com.smartstudy.ai.data.engage.EngagePrefs) = viewModelScope.launch { engage.setPrefs(change) }
 
     fun export(uri: Uri) = viewModelScope.launch {
         message.value = privacy.export(uri).fold({ "Exported $it records and your files." }, { "Export failed: ${it.message}" })
@@ -138,6 +141,15 @@ fun SettingsScreen(onBack: () -> Unit, onAccount: () -> Unit, vm: SettingsViewMo
         Group("Appearance and security") {
             Toggle("Dark theme", null, d.darkTheme) { on -> vm.device { it.copy(darkTheme = on) } }
             Toggle("Lock with fingerprint or screen lock", "Asked each time you open the app", d.biometricLock) { on -> vm.device { it.copy(biometricLock = on) } }
+        }
+
+        val ep by vm.engagePrefs.collectAsStateWithLifecycle(com.smartstudy.ai.data.engage.EngagePrefs())
+        Group("Sounds, games and voice") {
+            Toggle("Sounds", "Short tones for right and wrong answers and celebrations", ep.sound) { on -> vm.engage { it.copy(sound = on) } }
+            Toggle("Vibration", "A small buzz on answers and achievements", ep.haptics) { on -> vm.engage { it.copy(haptics = on) } }
+            Stepper("Voice lesson chapters a day (at least 2)", "${ep.lessonsPerDay}",
+                { vm.engage { it.copy(lessonsPerDay = it.lessonsPerDay - 1) } }, { vm.engage { it.copy(lessonsPerDay = it.lessonsPerDay + 1) } })
+            Toggle("Hands-free voice lessons", "Listen for \"continue\" or a question after each part", ep.handsFree) { on -> vm.engage { it.copy(handsFree = on) } }
         }
 
         Group("AI and account") {
