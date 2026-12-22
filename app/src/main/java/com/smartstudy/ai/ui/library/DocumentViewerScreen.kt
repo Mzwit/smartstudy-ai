@@ -48,7 +48,6 @@ class DocumentViewerViewModel @Inject constructor(handle: SavedStateHandle, libr
 }
 
 /** The extracted text, page by page, so every card's "source" can be checked against the notes. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentViewerScreen(documentId: String, focusPageId: String?, onBack: () -> Unit, vm: DocumentViewerViewModel = hiltViewModel()) {
     val doc by vm.document.collectAsStateWithLifecycle()
@@ -73,10 +72,10 @@ fun DocumentViewerScreen(documentId: String, focusPageId: String?, onBack: () ->
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
             Text(doc?.fileName.orEmpty().substringBeforeLast('.'), style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
-        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            listOf(true to "Slides (${slides.size})", false to "Full text").forEachIndexed { i, (mode, label) ->
-                androidx.compose.material3.SegmentedButton(selected = slidesMode == mode, onClick = { slidesMode = mode },
-                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(true to "Slides (${slides.size})", false to "Full text").forEach { (mode, label) ->
+                if (slidesMode == mode) androidx.compose.material3.Button(onClick = { slidesMode = mode }, Modifier.weight(1f)) { Text(label) }
+                else androidx.compose.material3.OutlinedButton(onClick = { slidesMode = mode }, Modifier.weight(1f)) { Text(label) }
             }
         }
         if (slidesMode) {
